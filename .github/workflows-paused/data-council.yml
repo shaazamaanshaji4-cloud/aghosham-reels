@@ -38,7 +38,7 @@ jobs:
         env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
         run: |
           A=4d4ea95a2b29a8f31486920d26a79caf
-          NS=$(curl -s -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$A/storage/kv/namespaces?per_page=100" | python3 -c "import sys,json;print(next(n['id'] for n in json.load(sys.stdin)['result'] if n['title'].endswith('sammanam-state')))")
+          NS=$(curl -s -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$A/storage/kv/namespaces?per_page=100" | python3 -c "import sys,json;print(next(n['id'] for n in json.load(sys.stdin)['result'] if n['title'].endswith('aghosham-state')))")
           curl -s -X PUT -H "Authorization: Bearer $CF" -H "Content-Type: application/json" --data-binary @data/decisions/latest.json "https://api.cloudflare.com/client/v4/accounts/$A/storage/kv/namespaces/$NS/values/council" | python3 -c "import sys,json;print('KV council saved:', json.load(sys.stdin)['success'])"
       - name: commit
         if: always()

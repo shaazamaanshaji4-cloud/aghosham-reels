@@ -1,4 +1,4 @@
-name = "sammanam-autopilot"
+name = "aghosham-autopilot"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
@@ -14,10 +14,10 @@ id = "__KV_ID__"
 
 [vars]
 GRAPH = "https://graph.instagram.com/v24.0"
-IG_USER_ID = "17841423923166547"   # @sammanam.kerala (shares Digital Kada's Meta app 1704082814194335; DK worker forwards its webhook events)
-VERIFY_TOKEN = "smk-verify-7e25ac3ebf"
+IG_USER_ID = ""   # @aghosham.kerala (set after the Instagram token step)
+VERIFY_TOKEN = "agk-verify-9cbad21c40"
 OPS_KEY_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"   # set when the OPS_KEY secret is created
 OPS_KEY_MONITOR_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"
 VOICE_KEY_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"
-HOLD_POSTING = "1"   # held until Sammanam content is approved
-LIB_BASE = "https://shaazamaanshaji3-lang.github.io/sammanam-reels"
+HOLD_POSTING = "1"   # held until Aghosham content is ready
+LIB_BASE = "https://shaazamaanshaji4-cloud.github.io/aghosham-reels"

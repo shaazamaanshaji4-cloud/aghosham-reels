@@ -23,7 +23,7 @@ jobs:
           A="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/subdomain"
           CUR=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$A" | python3 -c 'import json,sys; print((json.load(sys.stdin).get("result") or {}).get("subdomain") or "")')
           if [ -z "$CUR" ]; then
-            for S in sammanam-kerala sammanam sammanamkerala; do
+            for S in aghosham-kerala aghosham aghoshamkerala; do
               R=$(curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" --data "{\"subdomain\":\"$S\"}" "$A")
               echo "$R" | grep -q '"success":true' && { CUR=$S; break; }; echo "$S: $R"
             done
@@ -33,8 +33,8 @@ jobs:
         working-directory: worker
         run: |
           npm i -g wrangler@latest >/dev/null 2>&1
-          ID=$(wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s.slice(s.indexOf("[")));const n=l.find(x=>x.title.includes("sammanam-state"));console.log(n?n.id:"")})')
-          if [ -z "$ID" ]; then ID=$(wrangler kv namespace create sammanam-state | grep -oE '[0-9a-f]{32}' | head -1); fi
+          ID=$(wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s.slice(s.indexOf("[")));const n=l.find(x=>x.title.includes("aghosham-state"));console.log(n?n.id:"")})')
+          if [ -z "$ID" ]; then ID=$(wrangler kv namespace create aghosham-state | grep -oE '[0-9a-f]{32}' | head -1); fi
           sed -i "s/__KV_ID__/$ID/" wrangler.toml
       - name: Deploy
         working-directory: worker

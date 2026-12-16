@@ -28,7 +28,7 @@ jobs:
           INGEST=$(echo -n ingest | openssl dgst -sha256 -hmac "$ADMIN" -hex | awk '{print $NF}' | cut -c1-32)
           OPS="bso-$(echo -n "ops$CF" | sha256sum | cut -c1-32)"
           echo "::add-mask::$ADMIN"; echo "::add-mask::$INGEST"; echo "::add-mask::$OPS"
-          echo "DISCORD_WEBHOOK=https://sammanam-autopilot.sammanam-kerala.workers.dev/dash/ingest?k=$INGEST" >> "$GITHUB_ENV"
+          echo "DISCORD_WEBHOOK=https://aghosham-autopilot.aghosham-kerala.workers.dev/dash/ingest?k=$INGEST" >> "$GITHUB_ENV"
           echo "OPS_KEY=$OPS" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }

@@ -63,7 +63,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          POSTED_URL: https://sammanam-autopilot.sammanam-kerala.workers.dev/public/posted
+          POSTED_URL: https://aghosham-autopilot.aghosham-kerala.workers.dev/public/posted
           STOCK_TARGET: ${{ inputs.stock_target || '220' }}
           CAROUSEL_TARGET: "140"
           POSTER_TARGET: "70"
