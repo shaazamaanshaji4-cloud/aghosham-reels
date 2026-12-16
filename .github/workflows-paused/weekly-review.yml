@@ -1,0 +1,50 @@
+name: weekly-review
+# 4 Dec: weekly growth review without Claude (replaces the Claude weekly task). Sunday 06:41 IST.
+# Moves posting share from the weakest to the strongest topics, writes bank/INSIGHTS.md, redeploys the worker, tells Discord.
+on:
+  schedule: [{ cron: "11 1 * * 0" }]
+  workflow_dispatch: {}
+concurrency: { group: weekly-review, cancel-in-progress: false }   # 13 Dec: own group (in bank-writers it was cancelled by queued ai-writer runs)
+permissions: { contents: write, actions: write }
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      AI_USAGE_FILE: /tmp/ai_usage.json
+      MSG: "weekly-review: numbers, share changes"
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derive dashboard and ops keys (from the Cloudflare token; never printed)
+        env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          ADMIN="bsk-$(echo -n "admin$CF" | sha256sum | cut -c1-32)"
+          INGEST=$(echo -n ingest | openssl dgst -sha256 -hmac "$ADMIN" -hex | awk '{print $NF}' | cut -c1-32)
+          OPS="bso-$(echo -n "ops$CF" | sha256sum | cut -c1-32)"
+          echo "::add-mask::$ADMIN"; echo "::add-mask::$INGEST"; echo "::add-mask::$OPS"
+          echo "DISCORD_WEBHOOK=https://sammanam-autopilot.sammanam-kerala.workers.dev/dash/ingest?k=$INGEST" >> "$GITHUB_ENV"
+          echo "OPS_KEY=$OPS" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q pillow numpy
+      - run: python factory/weekly_review.py
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "rl-bot"; git config user.email "rl-bot@users.noreply.github.com"
+          git add -A bank ops/logs factory/topics.py worker/src/index.js || true
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "$MSG"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done
+      - name: redeploy the worker if shares changed
+        run: |
+          git diff HEAD~1 --name-only 2>/dev/null | grep -q "worker/src/index.js" && gh workflow run deploy-worker.yml || echo "no worker change"

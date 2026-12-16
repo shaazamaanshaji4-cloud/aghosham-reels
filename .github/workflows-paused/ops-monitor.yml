@@ -1,0 +1,40 @@
+name: ops-monitor
+# 4 Dec: daily check without Claude (replaces the Claude monitor). 05:23 IST. Posts a short report to Discord.
+# 5 Dec: plus daily goal tracking and safe optimisation with free AIs (priority topics, lessons refresh, AI diagnosis).
+on:
+  schedule: [{ cron: "53 23 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: write, actions: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      AI_USAGE_FILE: /tmp/ai_usage.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derive dashboard and ops keys (from the Cloudflare token; never printed)
+        env: { CF: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          ADMIN="bsk-$(echo -n "admin$CF" | sha256sum | cut -c1-32)"
+          INGEST=$(echo -n ingest | openssl dgst -sha256 -hmac "$ADMIN" -hex | awk '{print $NF}' | cut -c1-32)
+          OPS="bso-$(echo -n "ops$CF" | sha256sum | cut -c1-32)"
+          echo "::add-mask::$ADMIN"; echo "::add-mask::$INGEST"; echo "::add-mask::$OPS"
+          echo "DISCORD_WEBHOOK=https://sammanam-autopilot.sammanam-kerala.workers.dev/dash/ingest?k=$INGEST" >> "$GITHUB_ENV"
+          echo "OPS_KEY=$OPS" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python factory/ops_monitor.py
+      - name: save report to git
+        run: |
+          git config user.name "ops-monitor"; git config user.email "actions@users.noreply.github.com"
+          git add -A ops/logs bank/ && git commit -qm "ops log $(date -u +%F)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 10; done

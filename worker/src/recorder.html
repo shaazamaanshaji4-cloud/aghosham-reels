@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DM voice studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm studio tool for one person recording on a phone. IDEA: a pocket recording studio. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#14120e);--card:light-dark(#fff,#201d17);--ink:light-dark(#1d1a14,#f1ece2);--mute:light-dark(#6d665a,#a79f90);--rec:#d8342b;--ok:#2f8a4c;--warn:#c98a12;--acc:#2456d6;--line:light-dark(#e2dccf,#3a352c);--wave:light-dark(#2456d6,#7fa2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:auto;padding:18px 14px 70px}h1{font-size:26px;margin:0 0 2px}h2{font-size:17px;margin:0 0 10px}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button.b{min-height:46px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter;cursor:pointer}
+button.b:disabled{opacity:.35;cursor:default}button.rec{background:var(--rec);color:#fff;border-color:var(--rec)}button.go{background:var(--ink);color:var(--bg)}button.okb{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.big{min-height:56px;font-size:17px;padding:0 22px}
+.msg{margin-top:10px;font-size:14px}.err{color:var(--rec)}.good{color:var(--ok)}.warnc{color:var(--warn)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+
+<style>.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:7px 11px;font:600 13px Inter;cursor:pointer;min-height:36px}
+.chip.on{outline:2px solid var(--ink)}.chip.done{background:var(--ok);color:#fff;border-color:var(--ok)}
+input[type=password]{font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);width:100%;max-width:340px;background:var(--card);color:var(--ink)}</style>
+<h1>DM voice studio</h1>
+<div class="mute">Read, record, fix, save. Saved clips go straight to the bot under the right name.</div>
+<div id="keybox" class="card" style="display:none"><b>One-time setup:</b> paste your main ops key (or your voice studio key). It stays only in this browser.
+ <div class="row" style="margin-top:10px"><input id="key" type="password" placeholder="ops key" autocomplete="off"><button class="b go" id="savekey">Save</button></div><div id="keymsg" class="msg"></div></div>
+<div class="row" style="margin-top:12px" id="vers"><span class="mute">Version:</span><button class="b" data-v="a">A</button><button class="b" data-v="b">B</button><button class="b" data-v="c">C</button><button class="b" data-v="d">D</button><button class="b" data-v="e">E</button><span class="mute" id="vstat" style="font-size:13px"></span></div>
+<div class="bar"><i id="prog"></i></div><div class="mute" id="count">0 of 14 saved</div>
+<div class="chips" id="chips"></div>
+
+<style>.when{font-size:14px;color:var(--mute)}.tone{font-size:14px;margin-top:4px}
+.prompt{font-family:"Noto Sans Malayalam",Inter,sans-serif;font-size:var(--fs,26px);line-height:1.65;margin:12px 0 6px;cursor:pointer}
+.prompt span{display:block;padding:4px 8px;border-radius:10px;color:var(--mute);transition:background .2s,color .2s}.prompt span.now{color:var(--ink);background:light-dark(#fff3c9,#3b3315)}.prompt span.done{opacity:.55}
+.meter{height:14px;border-radius:8px;background:var(--line);overflow:hidden;flex:1 1 160px}.meter i{display:block;height:100%;width:0;background:var(--ok)}
+.timer{font:700 20px Inter;font-variant-numeric:tabular-nums;min-width:70px}.cd{font:700 64px Inter;text-align:center;color:var(--rec)}</style>
+<div class="card">
+ <div class="when" id="when"></div><div class="tone" id="tone"></div>
+ <div class="prompt" id="prompt" title="Tap to move to the next sentence"></div>
+ <div class="mute" style="font-size:13px">During recording: tap the text (or press space) to move to the next sentence. Stumbled? Press <b>Oops</b>, take a breath and say that sentence again; the bad attempt is cut out for you.</div>
+ <div class="row" style="margin-top:10px"><button class="b" id="smaller">A−</button><button class="b" id="bigger">A+</button><button class="b" id="tts" hidden>▶ Hear it read (practice)</button>
+  <label class="mute"><input type="checkbox" id="cdon" checked> 3-2-1 countdown</label></div>
+ <div class="cd" id="cd" hidden></div>
+ <div class="row" style="margin-top:12px">
+  <button class="b rec big" id="rec">● Record</button><button class="b" id="pause" disabled>Pause</button><button class="b" id="oops" disabled>✗ Oops</button><button class="b go" id="stop" disabled>■ Stop</button><span class="timer" id="timer"></span></div>
+ <div class="row" style="margin-top:10px"><span class="mute" style="font-size:13px">Mic level</span><div class="meter"><i id="lvl"></i></div></div>
+ <div class="msg" id="live"></div>
+</div>
+
+<style>.takes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.take{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font:600 13px Inter;cursor:pointer;background:var(--card);color:var(--ink);min-height:36px}.take.on{outline:2px solid var(--acc)}.take.sv{border-color:var(--ok)}
+.wavebox{position:relative;height:150px;border-radius:12px;background:light-dark(#eef2ff,#1a2036);touch-action:none;cursor:crosshair}.wavebox canvas{position:absolute;inset:0;width:100%;height:100%}
+.qual{margin:10px 0 0;padding-left:18px;font-size:14px}.qual li{margin:3px 0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 16px;font-size:14px;margin-top:10px}.opts label{display:flex;gap:8px;align-items:center}
+select,input[type=range]{font:15px Inter}</style>
+<div class="card" id="ed" hidden>
+ <h2>Edit &amp; choose the best take</h2>
+ <div class="takes" id="takes"></div>
+ <div class="wavebox" id="wb"><canvas id="cv"></canvas><i id="cw" style="color:var(--wave)" hidden></i><i id="cm" style="color:var(--mute)" hidden></i></div>
+ <div class="mute" style="font-size:13px;margin-top:6px">Drag across the wave to select a part (a mistake, an "umm", a click). Then cut it or silence it.</div>
+ <div class="row" style="margin-top:10px">
+  <button class="b go" id="play">▶ Play</button><button class="b" id="playsel" disabled>▶ Selection</button><button class="b" id="cut" disabled>✂ Cut selection</button><button class="b" id="mute" disabled>Silence selection</button>
+  <button class="b" id="undo" disabled>↶ Undo</button><button class="b" id="orig">Hear original</button></div>
+ <ul class="qual" id="qual"></ul>
+ <details style="margin-top:12px" open><summary><b>Sound clean-up</b> (changing these redoes the clean-up and clears manual cuts)</summary>
+ <div class="opts">
+  <label>Noise reduction <select id="o_nr"><option value="0">Off</option><option value="1">Light</option><option value="2" selected>Medium</option><option value="3">Strong</option></select></label>
+  <label><input type="checkbox" id="o_hum" checked> Remove hum, rumble, handling thumps</label>
+  <label><input type="checkbox" id="o_pop" checked> Soften "p/b" pops and sharp "s" hiss</label>
+  <label><input type="checkbox" id="o_clr" checked> Voice clarity and warmth</label>
+  <label><input type="checkbox" id="o_cmp" checked> Even out loud and soft words</label>
+  <label><input type="checkbox" id="o_vol" checked> Set a good, steady volume</label>
+  <label><input type="checkbox" id="o_trim" checked> Trim silence at start and end</label>
+  <label>Max pause <input type="range" id="o_pause" min="0.25" max="1.2" step="0.05" value="0.55"> <span id="pv">0.55s</span></label>
+  <label>Speed <select id="o_spd"><option value="0.95">Slower 5%</option><option value="1" selected>Natural</option><option value="1.05">Faster 5%</option><option value="1.1">Faster 10%</option></select></label>
+  <label><input type="checkbox" id="o_ns" checked> Phone's own noise filter while recording</label>
+ </div></details>
+ <div class="row" style="margin-top:14px"><button class="b okb big" id="save">Save this take to the bot</button><button class="b" id="del" disabled>Delete saved clip</button><button class="b" id="next">Next clip →</button></div>
+ <div class="msg" id="msg"></div>
+</div>
+
+<details class="card"><summary><b>How to sound natural (read once)</b></summary><ul class="mute" style="font-size:15px">
+<li>Read the script out loud twice before recording. Change a word or two if it sounds more like you; keep the meaning.</li>
+<li>Picture one real person — a Gulf Malayali who just messaged you — and talk to them, not to the phone.</li>
+<li>Smile while you speak; it is audible. Slightly slower than normal is better than fast.</li>
+<li>Take a breath before each sentence; the long gaps are shortened automatically.</li>
+<li>Hold the phone a hand's length away, a little to the side of your mouth (stops "p" pops). Don't touch or move it.</li>
+<li>Quiet room: fan and AC off, door closed, soft things around (bed, curtains) cut echo. Inside a wardrobe of clothes is excellent.</li>
+<li>Phone on silent / flight mode so no call or vibration breaks a take.</li>
+<li>Record 2–3 takes of each clip, then keep the most relaxed one. Perfect words matter less than a warm tone.</li></ul></details>
+</div>
+<script>
+{
+const C=[
+["v1_welcome","First reply after someone comments a keyword or DMs","Warm and welcoming, like greeting a guest. Smile.","ഹായ്, മെസേജ് കണ്ടു, സന്തോഷം. നിങ്ങൾ ചോദിച്ച ഗൈഡ് ഇപ്പോൾ തന്നെ അയക്കുന്നുണ്ട്. ഒപ്പം ഒന്ന് രണ്ട് ചോദ്യങ്ങൾ ചോദിക്കും, അത് നിങ്ങളുടെ കാര്യത്തിന് കൃത്യമായ വിവരം തരാൻ വേണ്ടി മാത്രമാണ്.","Hi, thanks for reaching out. I'm sending the guide you asked for right now. I'll ask a couple of quick questions too, just so the information fits your situation."],
+["v2_guide","Sent with the guide","Helpful, like a friend pointing at the important bit.","ഗൈഡ് അയച്ചിട്ടുണ്ട്. ആദ്യം മുകളിലെ ഭാഗം നോക്കൂ, കൂടുതൽ പേർക്കും അവിടെയാണ് തെറ്റ് പറ്റുന്നത്. എന്തെങ്കിലും സംശയം ഉണ്ടെങ്കിൽ ഇവിടെ തന്നെ ചോദിക്കാം.","The guide is in. Look at the first part first; that's where most people slip up. Any doubts, just ask me right here."],
+["v3_number","Asking for the phone number (after something useful was given)","Calm, no pressure at all. Slow down on 'no obligation'.","ഓരോരുത്തരുടെയും കാര്യം കുറച്ച് വ്യത്യസ്തമാണ്. ഈ വിഷയം നന്നായി അറിയുന്ന ഒരാൾ നിങ്ങളുടെ കാര്യം ഒന്ന് നോക്കിയാൽ ശരിയായ വഴി വ്യക്തമാകും. നമ്പർ തന്നാൽ ഒരു ചെറിയ കോൾ ചെയ്യാം, ഒരു ബാധ്യതയുമില്ല.","Every case is a little different. If someone who knows this area looks at yours, the right next step becomes clear. Share your number and we'll give you a short call, no obligation at all."],
+["v4_thanks","After they share their number","Grateful and reassuring.","നന്ദി. നമ്മുടെ ടീമിൽ നിന്ന് ഒരാൾ ഉടൻ വിളിക്കും. അതിന് മുമ്പ് എന്തെങ്കിലും പറയാനുണ്ടെങ്കിൽ ഇവിടെ മെസേജ് ചെയ്താൽ മതി.","Thank you. Someone from our team will call you soon. If there's anything you'd like us to know before that, just message here."],
+["v5_reminder","Reminder before an agreed call time","Light and friendly, quick.","ഹായ്, ഓർമ്മിപ്പിക്കാനാണ്. നമ്മൾ പറഞ്ഞ സമയത്ത് വിളിക്കുന്നുണ്ട്. സമയം മാറ്റണമെങ്കിൽ ഒരു മെസേജ് ഇട്ടാൽ മതി.","Hi, just a quick reminder: we'll call you at the time we agreed. If you need to change it, just drop a message."],
+["v6_missed","After a call they didn't answer","Relaxed and understanding, zero complaint in the voice.","ഹായ്, നേരത്തെ വിളിച്ചിരുന്നു, കിട്ടിയില്ല. തിരക്കായിരിക്കും, കുഴപ്പമില്ല. സൗകര്യമുള്ള ഒരു സമയം പറഞ്ഞാൽ അപ്പോൾ വിളിക്കാം.","Hi, we tried calling earlier but couldn't reach you. No problem, I know you're busy. Tell me a time that suits you and we'll call then."],
+["v7_checkin","Gentle follow-up when they've gone quiet (once at most)","Soft and caring, just checking in.","ഹായ്, ഒന്ന് അന്വേഷിക്കാൻ. ഗൈഡ് ഉപകാരപ്പെട്ടോ? എന്തെങ്കിലും സംശയം ബാക്കിയുണ്ടെങ്കിൽ ചോദിക്കാൻ മടിക്കേണ്ട.","Hi, just checking in. Was the guide useful? If any doubt is still left, feel free to ask."]];
+const ALT={"v1_welcome": {"b": ["ഹലോ, മെസേജ് അയച്ചതിന് നന്ദി. ഗൈഡ് ഇതാ അയക്കുന്നു. നിങ്ങളുടെ കാര്യം കൃത്യമായി മനസ്സിലാക്കാൻ ഒന്ന് രണ്ട് ചെറിയ ചോദ്യങ്ങൾ കൂടി ചോദിക്കാം.", "Hello, thanks for messaging. Here's the guide coming your way. I'll ask one or two small questions so I understand your case properly."], "c": ["ഹായ്! ചോദിച്ചതിന് സന്തോഷം. ഗൈഡ് ഇപ്പോൾ തന്നെ വരുന്നുണ്ട്. ശേഷം നിങ്ങളുടെ ബിസിനസിനെക്കുറിച്ച് ഒന്ന് രണ്ട് കാര്യങ്ങൾ ചോദിക്കും.", "Hi! Glad you asked. The guide is on its way now. After that I'll ask a couple of things about your business."], "d": ["ഹായ്, മെസേജിന് താങ്ക്സ്. നിങ്ങൾ ചോദിച്ചത് ഇതാ അയക്കുന്നു. നിങ്ങൾക്ക് ശരിക്കും ഉപകാരപ്പെടാൻ വേണ്ടി ഒന്ന് രണ്ട് കാര്യങ്ങൾ ചോദിക്കട്ടെ.", "Hi, thanks for the message. Sending what you asked for right now. Let me ask one or two things so it's actually useful for you."], "e": ["ഹലോ, നിങ്ങളുടെ മെസേജ് കണ്ടു. ഗൈഡ് ഇപ്പോൾ അയക്കാം. നിങ്ങളുടെ സാഹചര്യം അറിഞ്ഞാൽ കൂടുതൽ കൃത്യമായി പറഞ്ഞു തരാൻ പറ്റും, അതുകൊണ്ട് ചെറിയ ചോദ്യങ്ങൾ ചോദിക്കും.", "Hello, I saw your message. I'll send the guide now. If I know your situation I can be more precise, so I'll ask a few short questions."]}, "v2_guide": {"b": ["ഗൈഡ് കിട്ടിയല്ലോ. ആദ്യത്തെ പോയിന്റ് ശ്രദ്ധിച്ച് വായിക്കൂ, അവിടെയാണ് മിക്കവർക്കും പിഴക്കുന്നത്. സംശയം ഉണ്ടെങ്കിൽ ഇവിടെ ചോദിച്ചോളൂ.", "You've got the guide. Read the first point carefully, that's where most people go wrong. Ask me here if anything's unclear."], "c": ["ഗൈഡ് അയച്ചിട്ടുണ്ട്. സമയം കിട്ടുമ്പോൾ ഒന്ന് വായിച്ചു നോക്കൂ. എന്തെങ്കിലും മനസ്സിലായില്ലെങ്കിൽ ഇവിടെ മെസേജ് ചെയ്താൽ മതി.", "I've sent the guide. Have a read when you get a minute. If anything isn't clear, just message here."], "d": ["ഗൈഡ് ഇട്ടിട്ടുണ്ട്. ആദ്യ ഭാഗം മിസ്സ് ആക്കരുത്, അവിടെയാണ് പലരും കുടുങ്ങുന്നത്. സംശയം വന്നാൽ ഇവിടെ തന്നെ ചോദിക്കാം.", "The guide's in your messages. Don't skip the first part, that's where a lot of people get stuck. Any doubt, ask right here."], "e": ["ഗൈഡ് അയച്ചു. വായിക്കുമ്പോൾ എന്തെങ്കിലും നിങ്ങളുടെ കാര്യത്തിൽ ചേരുന്നില്ലെന്ന് തോന്നിയാൽ എന്നോട് ചോദിക്കൂ.", "I've sent the guide. If while reading anything doesn't seem to fit your case, just ask me."]}, "v3_number": {"b": ["നിങ്ങളുടെ കാര്യം ഒന്ന് നേരിട്ട് സംസാരിച്ചാൽ എളുപ്പം ക്ലിയർ ആകും. നമ്പർ തന്നാൽ ഒരു ചെറിയ കോൾ ചെയ്യാം. ഒരു നിർബന്ധവുമില്ല.", "Your situation will get clear much faster if we talk for a few minutes. Share your number and we'll give you a short call. No pressure at all."], "c": ["ഓരോ ബിസിനസിനും ശരിയായ വഴി കുറച്ച് വ്യത്യസ്തമാണ്. നമ്പർ തന്നാൽ നമ്മുടെ ടീമിലെ ഒരാൾ വിളിച്ച് നിങ്ങളുടെ കാര്യം നോക്കാം, ഒരു ബാധ്യതയുമില്ല.", "The right route is a bit different for every business. Share your number and someone from our team will call and look at yours. No obligation."], "d": ["ഇത് ചാറ്റിൽ മുഴുവൻ പറയാൻ കുറച്ച് പാടാണ്. ഒരു ചെറിയ കോളിൽ പെട്ടെന്ന് തീർക്കാം. നമ്പർ തരാമോ? ഒരു ബാധ്യതയുമില്ല.", "This is a bit hard to cover fully in chat. A short call would sort it out quickly. Can you share your number? No obligation."], "e": ["നിങ്ങൾക്ക് ഏത് വഴിയാണ് ശരി എന്ന് പറയാൻ ഒന്ന് സംസാരിച്ചാൽ മതി. നമ്പർ തന്നാൽ സൗകര്യമുള്ള സമയത്ത് വിളിക്കാം.", "To tell you which way is right for you, a quick talk is enough. Share your number and we'll call at a time that suits you."]}, "v4_thanks": {"b": ["നമ്പർ കിട്ടി, നന്ദി. നമ്മുടെ ടീമിൽ നിന്ന് ഉടൻ വിളിക്കും. അതിനിടയിൽ എന്തെങ്കിലും ചോദിക്കാനുണ്ടെങ്കിൽ ഇവിടെ മെസേജ് ചെയ്യൂ.", "Got your number, thank you. Our team will call you soon. Meanwhile, if you want to ask anything, just message here."], "c": ["താങ്ക്സ്! ഞങ്ങൾ ഉടനെ വിളിക്കാം. ഫോൺ എടുക്കാൻ പറ്റാത്ത സമയമുണ്ടെങ്കിൽ ഇവിടെ ഒന്ന് പറഞ്ഞാൽ മതി.", "Thanks! We'll call you shortly. If some time doesn't suit you, just tell me here."], "d": ["കിട്ടി, താങ്ക്യൂ. ഉടനെ ഞങ്ങളിൽ ഒരാൾ വിളിക്കും. മലയാളത്തിലാണോ ഇംഗ്ലീഷിലാണോ സംസാരിക്കേണ്ടത് എന്ന് ഇവിടെ പറഞ്ഞാൽ മതി.", "Got it, thank you. One of us will call you soon. If you prefer Malayalam or English, just tell me here."], "e": ["നന്ദി. നിങ്ങളുടെ കാര്യം ടീമിന് കൈമാറിയിട്ടുണ്ട്, അവർ ഉടൻ വിളിക്കും. അതുവരെ എന്തെങ്കിലും ഉണ്ടെങ്കിൽ ഇവിടെ എഴുതിക്കോളൂ.", "Thank you. I've passed your details to the team and they'll call you soon. Till then, write here if anything comes up."]}, "v5_reminder": {"b": ["ഹായ്, നമ്മൾ പറഞ്ഞ സമയത്ത് വിളിക്കാം. സമയം മാറ്റണമെങ്കിൽ പറഞ്ഞാൽ മതി.", "Hi, we'll call you at the time we fixed. If you'd like a different time, just let me know."], "c": ["ഹായ്, ഓർമ്മിപ്പിക്കാൻ മാത്രം. നമ്മൾ പറഞ്ഞ സമയത്ത് വിളിക്കുന്നുണ്ട്. എന്തെങ്കിലും മാറ്റം ഉണ്ടെങ്കിൽ അറിയിക്കണേ.", "Hi, just a reminder. We'll call at the time we discussed. If anything changes, let me know."], "d": ["ഹായ്, നമ്മുടെ കോളിന്റെ കാര്യം ഓർമ്മിപ്പിക്കാനാണ്. ആ സമയത്ത് ഫ്രീ ആണോ? അല്ലെങ്കിൽ വേറെ സമയം പറഞ്ഞോളൂ.", "Hi, just reminding you about our call. Are you free at that time? If not, tell me another time."], "e": ["ഹായ്, നമ്മൾ സംസാരിക്കാൻ വെച്ച സമയം അടുത്തു. ഞങ്ങൾ വിളിക്കും. സമയം ശരിയല്ലെങ്കിൽ ഒരു മെസേജ് ഇട്ടാൽ മതി.", "Hi, our call time is coming up. We'll call you. If the time doesn't work anymore, just drop a message."]}, "v6_missed": {"b": ["ഹായ്, നേരത്തെ ഒന്ന് വിളിച്ചു നോക്കി, കിട്ടിയില്ല. സാരമില്ല. ഫ്രീ ആകുന്ന സമയം പറഞ്ഞാൽ അപ്പോൾ വിളിക്കാം.", "Hi, I tried calling you earlier but couldn't get through. No worries. Tell me when you're free and we'll call then."], "c": ["ഹായ്, വിളിച്ചിരുന്നു, കണക്ട് ആയില്ല. തിരക്കിലായിരിക്കും. ഏത് സമയം വിളിച്ചാൽ എടുക്കാൻ പറ്റും എന്ന് പറഞ്ഞാൽ മതി.", "Hi, I called but it didn't connect. You were probably busy. Just tell me when a call would work for you."], "d": ["ഹായ്, ഒരു കോൾ മിസ്സ് ആയിക്കാണും, അത് ഞങ്ങളാണ്. സൗകര്യമുള്ള സമയം അറിയിച്ചാൽ അപ്പോൾ തിരിച്ചു വിളിക്കാം.", "Hi, you may have seen a missed call, that was us. Let me know a time that suits you and we'll call back then."], "e": ["ഹായ്, നേരത്തെ വിളിച്ചപ്പോൾ കിട്ടിയില്ല, കുഴപ്പമില്ല. ഇവിടെ മെസേജിലും സംസാരിക്കാം, അല്ലെങ്കിൽ പറ്റുന്ന സമയം പറഞ്ഞോളൂ.", "Hi, couldn't reach you on the call earlier, no problem. We can talk here on chat too, or just tell me a time that works."]}, "v7_checkin": {"b": ["ഹായ്, ഗൈഡ് നോക്കാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടെങ്കിൽ ചോദിക്കാം, ഞാൻ ഇവിടെ ഉണ്ട്.", "Hi, did you get a chance to look at the guide? If you have any doubts, just ask, I'm right here."], "c": ["ഹായ്, ഒന്ന് അന്വേഷിക്കാൻ വന്നതാ. ഗൈഡ് കൊണ്ട് കാര്യം നടന്നോ? ഇനിയും എന്തെങ്കിലും അറിയണമെങ്കിൽ ചോദിച്ചോളൂ.", "Hi, just checking in. Did the guide help? If there's anything else you want to know, go ahead and ask."], "d": ["ഹായ്, ഗൈഡ് വായിച്ചോ? എന്തെങ്കിലും പോയിന്റ് ക്ലിയർ ആകാനുണ്ടെങ്കിൽ ചോദിക്കാൻ മടിക്കേണ്ട.", "Hi, did you read the guide? If any point needs clearing up, don't hesitate to ask."], "e": ["ഹായ്, ഒരു ചെറിയ ഫോളോ അപ്പ്. ഗൈഡിൽ നിന്ന് എന്തെങ്കിലും സംശയം വന്നോ? ഉണ്ടെങ്കിൽ ഇവിടെ ചോദിച്ചോളൂ.", "Hi, a quick follow-up. Did any questions come up from the guide? If so, ask me here."]}};
+let V=(()=>{try{return localStorage.getItem("rlk_ver")||"a"}catch(e){return "a"}})();const L=[];
+function build(){L.length=0;C.forEach(c=>{const a=V==="a"?[c[3],c[4]]:(ALT[c[0]]||{})[V];if(!a)return;const sfx=V==="a"?"":"_"+V,vl=V==="a"?"":" "+V.toUpperCase();L.push({n:c[0]+"_ml"+sfx,lang:"ml",lab:c[0][1]+vl+" ML",when:c[1]+" · Malayalam"+(vl?" · version"+vl:""),tone:c[2],t:a[0]});L.push({n:c[0]+"_en"+sfx,lang:"en",lab:c[0][1]+vl+" EN",when:c[1]+" · English"+(vl?" · version"+vl:""),tone:c[2],t:a[1]})})}build();
+const $=id=>document.getElementById(id),SR=44100;
+let i=0,saved={},key="",takes={},cur=-1,ac=null,src=null,mr=null,stream=null,an=null,chunks=[],t0=0,acc=0,tick=null,oops=[],sent=0,lowSince=0,clipN=0,raf=0,sel=null,undo=[],playT=null;
+try{key=localStorage.getItem("rlk_ops")||"";const f=localStorage.getItem("rlk_fs");if(f)document.documentElement.style.setProperty("--fs",f)}catch(e){}
+const msg=(s,c)=>{$("msg").textContent=s;$("msg").className="msg "+(c||"")},live=(s,c)=>{$("live").textContent=s;$("live").className="msg "+(c||"")};
+const sents=t=>t.split(/(?<=[.?!])\s+/).filter(Boolean);
+const actx=()=>ac||(ac=new (window.AudioContext||window.webkitAudioContext)());
+
+/* ---------- clip picker ---------- */
+function draw(){try{vstat()}catch(e){}const c=L[i];$("when").textContent=(i+1)+" / "+L.length+" · "+c.when;$("tone").textContent="Tone: "+c.tone;
+ $("prompt").innerHTML="";sents(c.t).forEach((s,k)=>{const e=document.createElement("span");e.textContent=s;if(mr&&k===sent)e.className="now";$("prompt").appendChild(e)});
+ $("chips").innerHTML=L.map((x,k)=>`<button class="chip${k===i?" on":""}${saved[x.n]?" done":""}" data-k="${k}">${x.lab}</button>`).join("");
+ const n=L.filter(x=>saved[x.n]).length,T=L.length;$("count").textContent=n+" of "+T+" saved"+(V==="a"?" (version A)":" (version "+V.toUpperCase()+": extra wording so people who come back hear something new)")+(n===T?" — all done! Tell Claude.":"");$("prog").style.width=(n/T*100)+"%";
+ const v=voiceFor(c.lang);$("tts").hidden=!v;renderTakes();$("del").disabled=!saved[c.n]}
+function go(k){if(mr)return;stopPlay();i=k;cur=(takes[L[k].n]||[]).length-1;sel=null;undo=[];msg("");draw();if(!(takes[L[i].n]||[]).length&&saved[L[i].n])loadSaved();else showEd()}
+function vstat(){const out=["a","b","c","d","e"].map(v=>{let t=0,n=0;C.forEach(c=>{const ok=v==="a"||(ALT[c[0]]||{})[v];if(!ok)return;const sx=v==="a"?"":"_"+v;["_ml","_en"].forEach(l=>{t++;if(saved[c[0]+l+sx])n++})});return v.toUpperCase()+" "+n+"/"+t});$("vstat").textContent="Saved: "+out.join(" · ")}
+function vsel(){try{vstat()}catch(e){}[...$("vers").querySelectorAll("button")].forEach(b=>b.className="b"+(b.dataset.v===V?" go":""))}vsel();
+$("vers").onclick=e=>{const b=e.target.closest("button");if(!b||mr)return;V=b.dataset.v;try{localStorage.setItem("rlk_ver",V)}catch(x){}build();vsel();const k=L.findIndex(x=>!saved[x.n]);go(k<0?0:k)};
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(b)go(+b.dataset.k)};$("next").onclick=()=>go((i+1)%L.length);
+$("bigger").onclick=()=>fs(2);$("smaller").onclick=()=>fs(-2);
+function fs(d){const v=Math.max(16,Math.min(44,(parseInt(getComputedStyle(document.documentElement).getPropertyValue("--fs"))||26)+d))+"px";document.documentElement.style.setProperty("--fs",v);try{localStorage.setItem("rlk_fs",v)}catch(e){}}
+function voiceFor(l){try{return speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(l))}catch(e){return null}}
+try{speechSynthesis.onvoiceschanged=()=>draw()}catch(e){}
+$("tts").onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(L[i].t);u.voice=voiceFor(L[i].lang);u.lang=u.voice.lang;u.rate=.9;speechSynthesis.speak(u)}catch(e){}};
+
+/* ---------- bot storage ---------- */
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{"x-ops-key":key,...(o.headers||{})}});if(r.status===403)throw new Error("key");if(!r.ok)throw new Error(await r.text());return r}
+async function load(){   // saved clips come from the bot (not this browser), so progress survives closing the page, a new phone or a cleared browser
+ try{const r=await fetch("/voice",{cache:"no-store"});saved={};(await r.json()).forEach(x=>saved[x.name]=x.t||1)}catch(e){live("Couldn't load saved clips: "+e.message,"err")}
+ const k=L.findIndex(x=>!saved[x.n]),n=L.filter(x=>saved[x.n]).length;
+ if(n&&k>=0){i=k;live("Welcome back: "+n+" of "+L.length+" already saved in this version. Continue with "+L[k].lab+".","good")}else if(n&&k<0)live("This version is complete ✓ Pick another version above, or re-record any clip.","good");
+ draw();if(saved[L[i].n])loadSaved();
+ if(!key){$("keybox").style.display="block";$("keymsg").textContent="Your saved clips are safe. Paste the key again only to save new ones.";$("keymsg").className="msg"}else $("keybox").style.display="none"}
+$("savekey").onclick=async()=>{key=$("key").value.trim();try{localStorage.setItem("rlk_ops",key)}catch(e){}try{await api("/voice/v1_welcome_ml",{method:"OPTIONS"})}catch(e){}$("keybox").style.display="none";load()};
+async function loadSaved(){const n=L[i].n;try{const r=await fetch("/voice/"+n+"?t="+saved[n]);const b=await actx().decodeAudioData(await r.arrayBuffer());
+ if(L[i].n!==n)return;const d=resample(b);(takes[n]=takes[n]||[]).unshift({raw:d,oops:[],pre:true,label:"Saved"});cur=0;process();msg("This is the clip saved on the bot. Record a new take to compare.")}catch(e){}}
+
+/* ---------- recording ---------- */
+$("rec").onclick=async()=>{if(!key){$("keybox").style.display="block";return}stopPlay();
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{noiseSuppression:$("o_ns").checked,echoCancellation:false,autoGainControl:false,channelCount:1}})}
+ catch(e){live("Microphone blocked. Allow the microphone for this page (icon in the address bar) and try again.","err");return}
+ $("rec").disabled=true;
+ if($("cdon").checked){$("cd").hidden=false;for(const n of [3,2,1]){$("cd").textContent=n;await new Promise(r=>setTimeout(r,800))}$("cd").hidden=true}
+ const a=actx();an=a.createAnalyser();an.fftSize=1024;a.createMediaStreamSource(stream).connect(an);
+ chunks=[];oops=[];sent=0;clipN=0;lowSince=Date.now();mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.onstop=finish;mr.start(250);
+ acc=0;t0=Date.now();tick=setInterval(clock,100);meter();["pause","oops","stop"].forEach(x=>$(x).disabled=false);$("pause").textContent="Pause";draw();live("Recording… read the highlighted sentence.")};
+const now=()=>(acc+(t0?Date.now()-t0:0))/1000;
+function clock(){$("timer").textContent=now().toFixed(1)+"s"}
+function meter(){if(!an)return;const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);let p=0;for(const v of b)p=Math.max(p,Math.abs(v));
+ const w=Math.min(100,Math.round(Math.sqrt(p)*100));$("lvl").style.width=w+"%";$("lvl").style.background=p>.97?"var(--rec)":p>.6?"var(--warn)":"var(--ok)";
+ if(mr&&mr.state==="recording"){if(p>.97){clipN++;if(clipN>8)live("Too loud — move the phone a little further away.","err")}
+  if(p>.12)lowSince=Date.now();else if(Date.now()-lowSince>3500)live("Very quiet — speak up a little or bring the phone closer.","warnc")}
+ raf=requestAnimationFrame(meter)}
+function adv(d){if(!mr)return;const n=sents(L[i].t).length;sent=Math.max(0,Math.min(n-1,sent+d));const s=$("prompt").children;[...s].forEach((e,k)=>e.className=k===sent?"now":k<sent?"done":"")}
+$("prompt").onclick=()=>adv(1);document.addEventListener("keydown",e=>{if(mr&&e.code==="Space"){e.preventDefault();adv(1)}});
+$("oops").onclick=()=>{if(!mr)return;oops.push(now());live("Got it — take a breath and say that sentence again.","warnc")};
+$("pause").onclick=()=>{if(!mr)return;if(mr.state==="recording"){mr.pause();acc+=Date.now()-t0;t0=0;$("pause").textContent="Resume";live("Paused.")}else{mr.resume();t0=Date.now();$("pause").textContent="Pause";live("Recording…")}};
+$("stop").onclick=()=>{if(mr&&mr.state!=="inactive"){if(t0){acc+=Date.now()-t0;t0=0}mr.stop()}};
+async function finish(){clearInterval(tick);cancelAnimationFrame(raf);an=null;$("lvl").style.width="0";stream.getTracks().forEach(t=>t.stop());const rec=mr;mr=null;
+ $("rec").disabled=false;["pause","oops","stop"].forEach(x=>$(x).disabled=true);draw();live("");
+ try{const b=await actx().decodeAudioData(await new Blob(chunks,{type:rec.mimeType||"audio/webm"}).arrayBuffer());const d=resample(b);
+  if(d.length<SR*1.2){live("That was too short — try again.","err");return}
+  const n=L[i].n,T=(takes[n]=takes[n]||[]);T.push({raw:d,oops:oops.slice(),label:"Take "+(T.filter(t=>!t.pre).length+1)});cur=T.length-1;process()}
+ catch(e){live("Couldn't read the recording: "+e.message,"err")}}
+function resample(b){const ch=b.getChannelData(0);if(b.sampleRate===SR)return Float32Array.from(ch);const r=b.sampleRate/SR,n=Math.floor(ch.length/r),o=new Float32Array(n);for(let k=0;k<n;k++){const x=k*r,j=Math.floor(x),f=x-j;o[k]=ch[j]*(1-f)+(ch[j+1]||0)*f}return o}
+
+/* ---------- processing ---------- */
+const opt=()=>({nr:+$("o_nr").value,hum:$("o_hum").checked,pop:$("o_pop").checked,clr:$("o_clr").checked,cmp:$("o_cmp").checked,vol:$("o_vol").checked,trim:$("o_trim").checked,pause:+$("o_pause").value,spd:+$("o_spd").value});
+["o_nr","o_hum","o_pop","o_clr","o_cmp","o_vol","o_trim","o_pause","o_spd"].forEach(id=>$(id).onchange=()=>{$("pv").textContent=(+$("o_pause").value).toFixed(2)+"s";if(cur>=0)process()});
+$("o_pause").oninput=()=>$("pv").textContent=(+$("o_pause").value).toFixed(2)+"s";
+function frames(d,w){const n=Math.floor(d.length/w),r=new Float32Array(n);for(let k=0;k<n;k++){let s=0;for(let j=k*w;j<(k+1)*w;j++)s+=d[j]*d[j];r[k]=Math.sqrt(s/w)}return r}
+const pct=(a,p)=>{const s=Float32Array.from(a).sort();return s[Math.floor(s.length*p)]||0};
+function silences(d,minS){const w=441,f=frames(d,w),fl=pct(f,.1),pk=pct(f,.98),th=Math.max(Math.min(fl*3,pk*.3),pk*.08),out=[];let a=-1;
+ for(let k=0;k<=f.length;k++){const q=k<f.length&&f[k]<th;if(q&&a<0)a=k;if(!q&&a>=0){if((k-a)*w>=minS*SR)out.push([a*w,k*w]);a=-1}}return out}
+function cutOops(d,marks){let segs=[];for(const m of marks){const ms=Math.round(m*SR),sil=silences(d,.35).filter(s=>s[1]<=ms-SR*.15);const st=sil.length?Math.round((sil[sil.length-1][0]+sil[sil.length-1][1])/2):0;segs.push([st,Math.min(d.length,ms)])}
+ segs.sort((a,b)=>b[0]-a[0]);for(const [a,b] of segs)d=splice(d,a,b);return d}
+function splice(d,a,b){const x=Math.round(SR*.012),o=new Float32Array(d.length-(b-a));o.set(d.subarray(0,a));o.set(d.subarray(b),a);for(let k=0;k<x&&a-x+k>=0&&b+k<d.length;k++){const g=k/x;o[a-x+k]=d[a-x+k]*(1-g)+d[b-x+k]*g}return o}
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let l=2;l<=n;l<<=1){const a=-2*Math.PI/l,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=l){let cr=1,ci=0;for(let j=0;j<l/2;j++){const ur=re[i+j],ui=im[i+j],vr=re[i+j+l/2]*cr-im[i+j+l/2]*ci,vi=re[i+j+l/2]*ci+im[i+j+l/2]*cr;re[i+j]=ur+vr;im[i+j]=ui+vi;re[i+j+l/2]=ur-vr;im[i+j+l/2]=ui-vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function denoise(d,lv){const N=1024,H=256,al=[0,1.2,1.8,2.6][lv],fl=[1,.35,.18,.08][lv],win=new Float32Array(N).map((_,k)=>.5-.5*Math.cos(2*Math.PI*k/N)),nf=Math.floor((d.length-N)/H)+1;if(nf<4)return d;
+ const mags=[],ph=[],en=new Float32Array(nf);for(let f=0;f<nf;f++){const re=new Float32Array(N),im=new Float32Array(N);for(let k=0;k<N;k++)re[k]=d[f*H+k]*win[k];fft(re,im);const m=new Float32Array(N/2+1),p=new Float32Array(N/2+1);let e=0;for(let k=0;k<=N/2;k++){m[k]=Math.hypot(re[k],im[k]);p[k]=Math.atan2(im[k],re[k]);e+=m[k]}mags.push(m);ph.push(p);en[f]=e}
+ const th=pct(en,.15),q=[...en.keys()].filter(f=>en[f]<=th),noise=new Float32Array(N/2+1);q.forEach(f=>mags[f].forEach((v,k)=>noise[k]+=v/q.length));
+ const out=new Float32Array(d.length),ws=new Float32Array(d.length),prev=new Float32Array(N/2+1).fill(1);
+ for(let f=0;f<nf;f++){const m=mags[f],re=new Float32Array(N),im=new Float32Array(N);for(let k=0;k<=N/2;k++){let g=Math.max(fl,1-al*noise[k]/(m[k]+1e-9));g=.6*prev[k]+.4*g;prev[k]=g;const a=m[k]*g;re[k]=a*Math.cos(ph[f][k]);im[k]=a*Math.sin(ph[f][k]);if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k]}}
+  for(let k=0;k<N;k++)im[k]=-im[k];fft(re,im);for(let k=0;k<N;k++){out[f*H+k]+=re[k]/N*win[k];ws[f*H+k]+=win[k]*win[k]}}
+ for(let k=0;k<d.length;k++)out[k]=ws[k]>1e-3?out[k]/ws[k]:0;return out}
+async function chain(d,o){const oc=new OfflineAudioContext(1,d.length,SR),b=oc.createBuffer(1,d.length,SR);b.copyToChannel(d,0);const s=oc.createBufferSource();s.buffer=b;let n=s;
+ const add=x=>{n.connect(x);n=x},bq=(t,f,g,q)=>{const x=oc.createBiquadFilter();x.type=t;x.frequency.value=f;if(g!==undefined)x.gain.value=g;if(q)x.Q.value=q;return x};
+ if(o.hum){add(bq("highpass",90,undefined,.8));add(bq("notch",50,undefined,30));add(bq("notch",100,undefined,30))}
+ if(o.pop){add(bq("lowpass",9500));add(bq("peaking",6800,-3.5,2))}
+ if(o.clr){add(bq("lowshelf",180,1.5));add(bq("peaking",350,-1.5,1));add(bq("peaking",3200,2.5,1))}
+ if(o.cmp){const c=oc.createDynamicsCompressor();c.threshold.value=-24;c.ratio.value=3;c.knee.value=8;c.attack.value=.006;c.release.value=.18;add(c)}
+ n.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
+function speed(d,r){if(r===1)return d;const N=1764,Hs=Math.round(N/2),Ha=Math.round(Hs*r),n=Math.floor((d.length-N)/Ha),o=new Float32Array(n*Hs+N),w=new Float32Array(N).map((_,k)=>.5-.5*Math.cos(2*Math.PI*k/N));let off=0;
+ for(let f=0;f<n;f++){let best=0,bv=-1e9;const a=f*Ha;if(f>0)for(let s=-220;s<=220;s+=4){let c=0;for(let k=0;k<N/2;k+=6){const j=a+s+k;if(j>=0&&j<d.length)c+=d[j]*o[f*Hs+k]}if(c>bv){bv=c;best=s}}
+  for(let k=0;k<N;k++){const j=a+best+k;if(j>=0&&j<d.length)o[f*Hs+k]+=d[j]*w[k]}}return o.subarray(0,n*Hs)}
+function shortenPauses(d,mx){const sil=silences(d,mx+.05).reverse();for(const [a,b] of sil){const keep=Math.round(mx*SR),c=Math.round((a+b)/2);if(b-a>keep)d=splice(d,c-Math.round((b-a-keep)/2),c+Math.round((b-a-keep)/2))}return d}
+function trimEnds(d){const f=frames(d,441),fl=pct(f,.1),pk=pct(f,.98),th=Math.max(Math.min(fl*3,pk*.3),pk*.06);let a=0,b=f.length;while(a<b&&f[a]<th)a++;while(b>a&&f[b-1]<th)b--;return d.slice(Math.max(0,a*441-SR*.2),Math.min(d.length,b*441+SR*.3))}
+function normalize(d){const f=frames(d,441),sp=[...f].filter(v=>v>pct(f,.5));const rms=Math.sqrt(sp.reduce((s,v)=>s+v*v,0)/Math.max(1,sp.length));let g=.16/(rms||1);let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));g=Math.min(g,.92/(pk||1));return d.map(v=>Math.tanh(v*g*1.05)/1.05)}
+function fade(d){const f=Math.round(SR*.02);for(let k=0;k<f&&k<d.length;k++){d[k]*=k/f;d[d.length-1-k]*=k/f}return d}
+async function process(){const T=takes[L[i].n];if(!T||cur<0)return;const t=T[cur],o=opt();msg("Cleaning up…");await new Promise(r=>setTimeout(r,30));
+ try{let d=Float32Array.from(t.raw);if(t.oops.length)d=cutOops(d,t.oops);
+  if(!t.pre){if(o.nr)d=denoise(d,o.nr);d=Float32Array.from(await chain(d,o))}
+  if(o.spd!==1)d=speed(d,o.spd);d=shortenPauses(d,o.pause);if(o.trim)d=trimEnds(d);if(o.vol&&!t.pre)d=normalize(d);t.proc=fade(d);undo=[];sel=null;quality(t);showEd();msg(t.oops.length?`Removed ${t.oops.length} "oops" part${t.oops.length>1?"s":""}. Listen to check the cut sounds right.`:"Done. Listen, cut anything you don't like, then save.")}
+ catch(e){msg("Clean-up failed: "+e.message,"err")}}
+function quality(t){const r=t.raw,q=[],dur=t.proc.length/SR;let clip=0;for(const v of r)if(Math.abs(v)>.985)clip++;const f=frames(r,441),fl=pct(f,.1),sp=pct(f,.9),snr=20*Math.log10((sp+1e-9)/(fl+1e-9));
+ q.push(dur<4?["err","Very short ("+dur.toFixed(1)+"s) — did the whole script get recorded?"]:dur>18?["warnc","Long ("+dur.toFixed(1)+"s). Under ~15s works best — try a slightly faster take or speed +5%."]:["good","Length "+dur.toFixed(1)+"s — good."]);
+ q.push(clip/r.length>.0005?["err","Distorted in places (too loud). Re-record a bit further from the phone."]:["good","No distortion."]);
+ q.push(snr<14?["err","Background is loud compared with your voice. Find a quieter spot or use Strong noise reduction."]:snr<22?["warnc","Some background noise — Medium/Strong noise reduction will help."]:["good","Background is quiet."]);
+ if(sp<.02)q.push(["warnc","You were quite far from the mic; the volume was raised, which can raise noise too."]);
+ const sil=silences(t.proc,1.2);if(sil.length)q.push(["warnc","There's still a long gap — lower 'Max pause' or cut it."]);
+ $("qual").innerHTML="";q.forEach(([c,s])=>{const li=document.createElement("li");li.className=c;li.textContent=s;$("qual").appendChild(li)})}
+
+/* ---------- editor ---------- */
+function renderTakes(){const T=takes[L[i].n]||[];$("takes").innerHTML="";T.forEach((t,k)=>{const b=document.createElement("button");b.className="take"+(k===cur?" on":"")+(t.saved?" sv":"");b.textContent=t.label+(t.proc?" · "+(t.proc.length/SR).toFixed(1)+"s":"")+(t.saved?" ✓":"");b.onclick=()=>{stopPlay();cur=k;t.proc?(undo=[],sel=null,quality(t),showEd()):process()};$("takes").appendChild(b)})}
+function showEd(){const T=takes[L[i].n]||[];$("ed").hidden=!T.length;if(!T.length)return;renderTakes();wave()}
+function wave(p){const cv=$("cv"),W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);const t=(takes[L[i].n]||[])[cur];if(!t||!t.proc)return;const d=t.proc,n=d.length;
+ if(sel){g.fillStyle="rgba(216,52,43,.18)";g.fillRect(sel[0]/n*W,0,(sel[1]-sel[0])/n*W,H)}
+ g.fillStyle=getComputedStyle($("cw")).color;const step=n/W;for(let x=0;x<W;x++){let mx=0;for(let j=Math.floor(x*step);j<Math.floor((x+1)*step);j+=4)mx=Math.max(mx,Math.abs(d[j]||0));const h=Math.max(1,mx*H*.95);g.fillRect(x,(H-h)/2,1,h)}
+ g.fillStyle=getComputedStyle($("cm")).color;g.font="11px Inter";for(let s=1;s<n/SR;s++)g.fillText(s+"s",s*SR/n*W+2,H-4);
+ if(p!==undefined){g.fillStyle="#d8342b";g.fillRect(p/n*W,0,2,H)}
+ ["playsel","cut","mute"].forEach(x=>$(x).disabled=!sel);$("undo").disabled=!undo.length}
+new ResizeObserver(()=>wave()).observe($("wb"));
+let drag=null;const pos=e=>{const r=$("wb").getBoundingClientRect(),t=takes[L[i].n][cur];return Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*t.proc.length)};
+$("wb").onpointerdown=e=>{if(cur<0)return;$("wb").setPointerCapture(e.pointerId);drag=pos(e);sel=null;wave()};
+$("wb").onpointermove=e=>{if(drag===null)return;const p=pos(e);if(Math.abs(p-drag)>SR*.03)sel=[Math.min(p,drag),Math.max(p,drag)];wave()};
+$("wb").onpointerup=e=>{if(drag!==null&&!sel){const p=drag;drag=null;play(p)}drag=null};
+function play(from=0,to){stopPlay();const t=takes[L[i].n][cur],d=to?t.proc.subarray(from,to):t.proc.subarray(from);playBuf(d,from)}
+function playBuf(d,off=0){const a=actx();a.resume();const b=a.createBuffer(1,d.length,SR);b.copyToChannel(Float32Array.from(d),0);src=a.createBufferSource();src.buffer=b;src.connect(a.destination);const st=a.currentTime;src.start();src.onended=()=>{clearInterval(playT);playT=null;wave()};playT=setInterval(()=>wave(off+(a.currentTime-st)*SR),50)}
+function stopPlay(){try{src&&src.stop()}catch(e){}src=null;clearInterval(playT);playT=null;try{speechSynthesis.cancel()}catch(e){}}
+$("play").onclick=()=>play(0);$("playsel").onclick=()=>sel&&play(sel[0],sel[1]);$("orig").onclick=()=>{stopPlay();const t=takes[L[i].n][cur];playBuf(t.raw)};
+$("cut").onclick=()=>{const t=takes[L[i].n][cur];undo.push(t.proc);t.proc=fade(splice(t.proc,sel[0],sel[1]));sel=null;quality(t);wave();renderTakes()};
+$("mute").onclick=()=>{const t=takes[L[i].n][cur];undo.push(t.proc);const d=Float32Array.from(t.proc),f=Math.round(SR*.01);for(let k=sel[0];k<sel[1];k++){const e=Math.min(1,(k-sel[0])/f,(sel[1]-k)/f);d[k]*=1-e}t.proc=d;sel=null;wave()};
+$("undo").onclick=()=>{const t=takes[L[i].n][cur];if(undo.length){t.proc=undo.pop();wave();renderTakes()}};
+
+/* ---------- save ---------- */
+function wav(d){const b=new ArrayBuffer(44+d.length*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,k)=>v.setUint8(o+k,c.charCodeAt(0)));w(0,"RIFF");v.setUint32(4,36+d.length*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,d.length*2,true);for(let k=0;k<d.length;k++)v.setInt16(44+k*2,Math.max(-1,Math.min(1,d[k]))*32767,true);return b}
+$("save").onclick=async()=>{const c=L[i],T=takes[c.n],t=T&&T[cur];if(!t||!t.proc)return;msg("Saving…");
+ try{await api("/voice/"+c.n,{method:"PUT",headers:{"content-type":"audio/wav"},body:wav(t.proc)});saved[c.n]=Date.now();T.forEach(x=>x.saved=false);t.saved=true;draw();msg("Saved to the bot ✓ — press Next clip when ready.","good")}
+ catch(e){msg(e.message==="key"?"Key rejected — paste the main ops key again at the top.":"Save failed: "+e.message,"err");if(e.message==="key")$("keybox").style.display="block"}};
+$("del").onclick=async()=>{const c=L[i];try{await api("/voice/"+c.n,{method:"DELETE"});delete saved[c.n];(takes[c.n]||[]).forEach(x=>x.saved=false);draw();msg("Saved clip deleted from the bot. Your takes here are kept.")}catch(e){msg("Delete failed: "+e.message,"err")}};
+draw();load();
+}
+</script></body></html>

@@ -1,0 +1,23 @@
+name = "sammanam-autopilot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "__KV_ID__"
+
+[vars]
+GRAPH = "https://graph.instagram.com/v24.0"
+IG_USER_ID = "17841423923166547"   # @sammanam.kerala (shares Digital Kada's Meta app 1704082814194335; DK worker forwards its webhook events)
+VERIFY_TOKEN = "smk-verify-7e25ac3ebf"
+OPS_KEY_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"   # set when the OPS_KEY secret is created
+OPS_KEY_MONITOR_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"
+VOICE_KEY_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"
+HOLD_POSTING = "1"   # held until Sammanam content is approved
+LIB_BASE = "https://shaazamaanshaji3-lang.github.io/sammanam-reels"

@@ -1,0 +1,36 @@
+name: translate-guides
+# 6 Dec: Malayalam versions of the DM guides (free AIs). Weekly + manual; only new guides are translated; redeploys the worker.
+on:
+  workflow_dispatch: {}
+  schedule: [{ cron: "23 21 * * 2" }]   # Wed 02:53 IST
+permissions: { contents: write, actions: write, models: read }
+concurrency: { group: bank-writers, cancel-in-progress: false }
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+      GH_MODELS_TOKEN: ${{ github.token }}
+      SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      AI_ORDER: gemini,openrouter,groq,zai,nvidia,cloudflare
+      AI_USAGE_FILE: /tmp/ai_usage.json
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: python factory/translate_guides.py
+      - name: commit and redeploy
+        run: |
+          git config user.name "translate-guides"; git config user.email "actions@users.noreply.github.com"
+          git add worker/src/guides_ml.json && git commit -qm "Malayalam guides $(date -u +%F)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 10; done
+          gh workflow run deploy-worker.yml
