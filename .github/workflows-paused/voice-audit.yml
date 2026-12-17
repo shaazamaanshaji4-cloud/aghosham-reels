@@ -25,9 +25,9 @@ jobs:
       - name: Install
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libraqm0
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q "git+https://github.com/huggingface/parler-tts.git" soundfile pillow numpy
-          pip install -q --force-reinstall --no-deps torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --force-reinstall --no-deps torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q -U protobuf sentencepiece librosa
       - name: Audit
         timeout-minutes: 240
